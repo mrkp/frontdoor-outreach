@@ -1,4 +1,6 @@
 import Link from "next/link";
+import Script from "next/script";
+import { createElement } from "react";
 import { notFound } from "next/navigation";
 import { db, loadPeople, money, type Vouch } from "@/lib/data";
 import { matchProgrammes } from "@/lib/score";
@@ -55,7 +57,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
         </div>
       </div>
       <p className="mt-1 text-right text-xs text-ink/55">
-        {dial ? (dial === p.phone ? `Will dial ${dial}.` : `Demo mode: rings ${dial}, never the number on the record.`) : "Calling is off until an allow-listed number is set."}
+        {dial ? (dial === p.phone ? `Will dial ${dial}.` : `Demo mode: rings ${dial}, never the number on the record.`) : "No phone line yet: use the voice button at the bottom right to talk in the browser, then reload."}
       </p>
 
       <div className="mt-4 grid gap-4 md:grid-cols-3">
@@ -163,6 +165,16 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
           </ul>
         ) : <p className="text-sm text-ink/60">No contact yet.</p>}
       </section>
+      {/* Talk to the outreach agent in the browser: the same agent and questions as the phone call. */}
+      {process.env.ELEVENLABS_AGENT_ID && (
+        <>
+          {createElement("elevenlabs-convai", {
+            "agent-id": process.env.ELEVENLABS_AGENT_ID,
+            "dynamic-variables": JSON.stringify({ person_id: p.id, person_name: p.full_name, parish: p.parish, community: p.community ?? p.parish }),
+          })}
+          <Script src="https://unpkg.com/@elevenlabs/convai-widget-embed" strategy="afterInteractive" />
+        </>
+      )}
     </main>
   );
 }

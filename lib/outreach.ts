@@ -34,6 +34,8 @@ const variables = (p: Target) => ({
 export async function startCall(p: Target): Promise<Result> {
   const to = dialNumber(p.phone);
   if (!to) return { ok: false, message: "No number on the allow-list. Set OUTREACH_ALLOWED_NUMBERS." };
+  if (process.env.ELEVENLABS_AGENT_ID && !process.env.ELEVENLABS_PHONE_NUMBER_ID)
+    return { ok: false, message: "No phone number is connected in ElevenLabs yet. Use the voice button at the bottom right to talk in the browser." };
   const r = await elevenlabs("/twilio/outbound-call", {
     agent_id: process.env.ELEVENLABS_AGENT_ID,
     agent_phone_number_id: process.env.ELEVENLABS_PHONE_NUMBER_ID,

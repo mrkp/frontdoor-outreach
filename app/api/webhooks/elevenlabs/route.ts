@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   if (!attempt && personId) { // a call-back or WhatsApp reply we did not start ourselves
     const { data: person } = await s.from("people").select("id").eq("id", personId).maybeSingle();
     if (!person) return new Response("unknown person", { status: 200 });
-    const channel = data?.metadata?.phone_call ? "call" : "whatsapp";
+    const channel = data?.metadata?.whatsapp ? "whatsapp" : "call"; // phone or in-browser voice
     const { data: made } = await s.from("outreach_attempts")
       .insert({ person_id: personId, channel, status: "in_progress", conversation_id: data.conversation_id }).select("id, person_id").single();
     attempt = made;
@@ -46,9 +46,11 @@ export async function POST(req: Request) {
       status: "completed", summary: data.analysis?.transcript_summary ?? null,
       transcript: (data.transcript ?? []).map((t: { role: string; message: string }) => ({ role: t.role, message: t.message })),
     }).eq("id", attempt.id);
-    // Only keep answers the person agreed to give. Reaching them on this number counts as a phone check.
+    // Only keep answers the person agreed to give. Reaching them on their phone counts as a phone check;
+    // a conversation in the browser does not.
     if (answers.consent === true || answers.consent === "true") {
-      await s.from("kyc_checks").upsert({ person_id: attempt.person_id, kind: "phone", provider_ref: data.conversation_id }, { ignoreDuplicates: true });
+      if (data.metadata?.phone_call) await s.from("kyc_checks")
+        .upsert({ person_id: attempt.person_id, kind: "phone", provider_ref: data.conversation_id }, { ignoreDuplicates: true });
       await recordSurvey(attempt.person_id, attempt.id, answers);
     }
   }

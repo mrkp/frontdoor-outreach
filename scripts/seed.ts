@@ -85,11 +85,13 @@ const reached = rows.filter((r) => r.profile.need);
 
 // Identity checks: everyone we reached has a verified phone; some went further.
 const checks = [], attempts = [], wallets = [];
+const verified = new Set<string>();
 for (const r of reached) {
   checks.push({ person_id: r.id, kind: "phone" });
   const idKind = { nid: "national_id", dl: "drivers_licence", passport: "passport" }[r.profile.id as string];
   if (idKind && rnd() < 0.7) {
     checks.push({ person_id: r.id, kind: "liveness" }, { person_id: r.id, kind: idKind });
+    verified.add(r.id);
     if (rnd() < 0.5) checks.push({ person_id: r.id, kind: one(["utility_bill", "bank_statement"]) });
   }
   attempts.push({ person_id: r.id, channel: "call", status: "completed",
@@ -130,7 +132,7 @@ for (let i = 0; i < 40; i++) { // and ordinary neighbour-to-neighbour vouches be
     referrals.push({ from_person: from.id, to_person: to.id, described_need: one(NEEDS) });
 }
 const baker = rows.find((r) => r.full_name === "Paulette Reid" && r.community === "Black River")!;
-for (const from of reached.filter((r) => r.parish === "St. Elizabeth" && r.id !== baker.id).slice(0, 2))
+for (const from of reached.filter((r) => r.parish === "St. Elizabeth" && r.id !== baker.id && verified.has(r.id)).slice(0, 2))
   if (!referrals.some((x) => x.from_person === from.id && x.to_person === baker.id))
     referrals.push({ from_person: from.id, to_person: baker.id, described_need: "Her roof and the big oven gone. She cannot bake." });
 await must(s.from("referrals").insert(referrals));
