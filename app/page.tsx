@@ -1,6 +1,7 @@
 import Link from "next/link";
 import IslandMap, { type Dot, type Stop } from "./island-map";
 import { loadPeople, money } from "@/lib/data";
+import venues from "@/public/venues.json";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,10 @@ export default async function Home() {
     name, people: ps.length, amount: ps.reduce((n, p) => n + p.ceiling - p.paid, 0),
     lng: ps.reduce((n, p) => n + p.lng!, 0) / ps.length, lat: ps.reduce((n, p) => n + p.lat!, 0) / ps.length,
   })).sort((a, b) => b.people - a.people).slice(0, 5);
+  // The nearest real meeting places to each stop, so a team knows where to set up and who to ring first.
+  const near = (s: Stop) => venues.features
+    .map((v) => ({ ...v.properties, km: Math.hypot((v.geometry.coordinates[0] - s.lng) * 106, (v.geometry.coordinates[1] - s.lat) * 111) }))
+    .sort((a, b) => a.km - b.km);
   const first = people.filter((p) => p.lastAttempt?.status !== "completed").slice(0, 8);
 
   return (
@@ -48,13 +53,19 @@ export default async function Home() {
         </div>
         <div className="card">
           <div className="label">Send outreach teams here</div>
-          <p className="mt-1 text-xs text-ink/60">Markets, community centres and community leaders where a team can issue relief cards and show people how to use them.</p>
+          <p className="mt-1 text-xs text-ink/60">Where a team can issue relief cards and show people how to use them. Under each stop: the nearest meeting place, and the nearest one with a phone number.</p>
           <ul className="mt-2 divide-y divide-line">
             {stops.map((s) => (
-              <li key={s.name} className="flex items-center gap-3 py-1.5 text-sm">
+              <li key={s.name} className="flex items-start gap-3 py-1.5 text-sm">
                 <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border-2 border-ink bg-amber text-xs font-bold">{s.people}</span>
-                <span className="min-w-0 flex-1 truncate font-semibold">{s.name}</span>
-                <span className="tabular-nums text-ink/70">{money(s.amount)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex justify-between gap-2 font-semibold"><span className="truncate">{s.name}</span><span className="tabular-nums font-normal text-ink/70">{money(s.amount)}</span></span>
+                  {[near(s)[0], near(s).find((v) => v.phone && v !== near(s)[0])].filter((v) => v != null).map((v) => (
+                    <span key={v.name + v.km} className="block text-xs leading-snug text-ink/65">
+                      {v.name} · {v.km.toFixed(1)} km{v.phone && <> · <span className="whitespace-nowrap font-semibold text-ink">{v.phone}</span></>}
+                    </span>
+                  ))}
+                </span>
               </li>
             ))}
           </ul>

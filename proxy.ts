@@ -15,5 +15,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api/webhooks|api/frontdoor|frontdoor.html|parishes.geojson|maplibre-gl-worker.mjs|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!api/webhooks|api/frontdoor|frontdoor.html|parishes.geojson|venues.json|maplibre-gl-worker.mjs|_next/static|_next/image|favicon.ico).*)"],
 };

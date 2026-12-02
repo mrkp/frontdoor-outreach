@@ -6,7 +6,7 @@ export const COUNTRY = {
   currency: "J$",
   disaster: "Hurricane Melissa",
   bank: "Development Bank of Jamaica",
-  center: [-77.3, 18.15] as [number, number],
+  center: [-77.55, 18.15] as [number, number],
   zoom: 8.3,
 };
 

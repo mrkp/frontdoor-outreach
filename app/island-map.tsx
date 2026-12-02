@@ -17,6 +17,7 @@ export default function IslandMap({ dots, links, stops }: { dots: Dot[]; links: 
   const map = useRef<GlMap | null>(null);
   const [layer, setLayer] = useState<LayerId>("impact");
   const [hover, setHover] = useState("");
+  const [venues, setVenues] = useState(true);
 
   useEffect(() => {
     setWorkerUrl("/maplibre-gl-worker.mjs"); // copied into public/ by postinstall
@@ -32,6 +33,14 @@ export default function IslandMap({ dots, links, stops }: { dots: Dot[]; links: 
       m.addSource("parishes", { type: "geojson", data: parishes });
       m.addLayer({ id: "parish-fill", type: "fill", source: "parishes", paint: { "fill-color": fill("impact") as never, "fill-opacity": 0.85 } });
       m.addLayer({ id: "parish-line", type: "line", source: "parishes", paint: { "line-color": "#10292d", "line-width": 0.6, "line-opacity": 0.5 } });
+
+      // Meeting places from OpenStreetMap: where a field team can set up. A white ring means a phone number is on record.
+      m.addSource("venues", { type: "geojson", data: "/venues.json" });
+      m.addLayer({ id: "venues", type: "circle", source: "venues", paint: {
+        "circle-radius": ["case", ["!=", ["get", "phone"], ""], 5, 3],
+        "circle-color": ["match", ["get", "kind"], "Market", "#7c3aed", "Community centre", "#0f766e", "Town hall", "#111827", "#2b6cb0"],
+        "circle-stroke-color": "#ffffff", "circle-stroke-width": ["case", ["!=", ["get", "phone"], ""], 2, 0], "circle-opacity": 0.85,
+      } });
 
       m.addSource("links", { type: "geojson", data: { type: "FeatureCollection",
         features: links.map((coordinates) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } })) } });
@@ -55,6 +64,16 @@ export default function IslandMap({ dots, links, stops }: { dots: Dot[]; links: 
 
       m.on("mousemove", "parish-fill", (e) => setHover(e.features?.[0]?.properties.name ?? ""));
       m.on("mouseleave", "parish-fill", () => setHover(""));
+      m.on("mouseenter", "venues", () => (m.getCanvas().style.cursor = "pointer"));
+      m.on("mouseleave", "venues", () => (m.getCanvas().style.cursor = ""));
+      m.on("click", "venues", (e) => {
+        if (m.queryRenderedFeatures(e.point, { layers: ["people"] }).length) return; // a person is on top
+        const v = e.features![0].properties as { name: string; kind: string; phone: string };
+        const box = document.createElement("div"), name = document.createElement("b"), meta = document.createElement("div");
+        name.textContent = v.name; meta.textContent = `${v.kind} · ${v.phone || "no phone number on record"}`;
+        box.append(name, meta);
+        new Popup({ closeButton: false }).setLngLat(e.lngLat).setDOMContent(box).addTo(m);
+      });
       m.on("mouseenter", "people", () => (m.getCanvas().style.cursor = "pointer"));
       m.on("mouseleave", "people", () => (m.getCanvas().style.cursor = ""));
       m.on("click", "people", (e) => {
@@ -75,6 +94,11 @@ export default function IslandMap({ dots, links, stops }: { dots: Dot[]; links: 
     const m = map.current;
     if (m?.getLayer("parish-fill")) m.setPaintProperty("parish-fill", "fill-color", fill(layer) as never);
   }, [layer]);
+
+  useEffect(() => {
+    const m = map.current;
+    if (m?.getLayer("venues")) m.setLayoutProperty("venues", "visibility", venues ? "visible" : "none");
+  }, [venues]);
 
   return (
     <div className="relative h-[60dvh] min-h-[420px] lg:h-[calc(100dvh-44px)]">
@@ -98,6 +122,11 @@ export default function IslandMap({ dots, links, stops }: { dots: Dot[]; links: 
           <div>Bigger dot = more neighbours vouched</div>
           <div><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full border-2 border-ink bg-white align-middle" /> found only through neighbours</div>
           <div><span className="mr-1 inline-block h-3 w-3 rounded-sm border-2 border-ink bg-amber align-middle" /> outreach stop, with people to onboard</div>
+          <label className="mt-2 flex cursor-pointer items-center gap-1.5 border-t border-line pt-2 font-semibold">
+            <input type="checkbox" checked={venues} onChange={(e) => setVenues(e.target.checked)} /> Meeting places (600)
+          </label>
+          <div><Swatch c="#2b6cb0" /> church <Swatch c="#7c3aed" /> market <Swatch c="#0f766e" /> community centre</div>
+          <div>White ring = phone number on record. © OpenStreetMap contributors</div>
         </div>
       </div>
       {hover && (

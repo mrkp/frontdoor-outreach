@@ -81,7 +81,7 @@ To place real calls: set the ElevenLabs keys in `.env.local`, run `pnpm agent` t
 
 - **Synthetic:** every person, business, phone number, call and vouch in the seed.
 - **Demo values:** the three map layers and the relief amounts. `lib/rules.ts` names the source that should replace each one.
-- **Real:** parish boundaries, and the programme list, taken from the Recovery Front Door settings (checked December 2, 2026).
+- **Real:** 600 meeting places (churches, markets, community centres, town halls) from OpenStreetMap, 37 of them with a public phone number, © OpenStreetMap contributors (ODbL). Also parish boundaries, and the programme list, taken from the Recovery Front Door settings (checked December 2, 2026).
 - **Needs DBJ:** permission to call in its name, a lawful source for contact details under the Data Protection Act (lender, credit union and agency lists shared by agreement; public business records alone do not carry phone numbers), and the real layer data.
 
 ## Credits
