@@ -58,15 +58,14 @@ pnpm simulate           # plays back a finished call with no phone: the St. Eliz
 pnpm test
 ```
 
-To place real calls: set the ElevenLabs keys in `.env.local`, run `pnpm agent` to create the agent, connect a phone number to it in ElevenLabs, and point the ElevenLabs post-call webhook at `/api/webhooks/elevenlabs`. For WhatsApp, connect a WhatsApp Business number to the same agent and get this template approved as `recovery_outreach`:
-
-> Hi {{name}}, this is the DBJ recovery outreach assistant. We tried to call you about Hurricane Melissa recovery support. Reply here, or answer in two minutes online: {{link}}
+To place real calls: set the ElevenLabs keys in `.env.local`, run `pnpm agent` to create the agent, connect a phone number to it in ElevenLabs, and point the ElevenLabs post-call webhook at `/api/webhooks/elevenlabs`. WhatsApp goes out through a Twilio WhatsApp sender (the `TWILIO_` settings). After every completed call the person gets a message saying what they qualify for and where to complete their profile; an unanswered call gets a follow-up with the link to answer online. WhatsApp only delivers free text to someone who has messaged the number in the last 24 hours. Messaging anyone else first needs a template approved by Meta.
 
 ## Stack
 
 - **Next.js on Vercel**: the console, the webhook, and the public web Front Door (`public/frontdoor.html`).
 - **Supabase (Postgres)**: people, identity checks, outreach attempts, vouches, payouts. Row level security on, server-side access only.
-- **ElevenLabs Agents**: one agent for the phone call and for WhatsApp. It returns structured answers, so no separate transcript parsing.
+- **ElevenLabs Agents**: the voice agent, on the phone or in the browser. It returns structured answers, so no separate transcript parsing.
+- **Twilio**: the phone line and the WhatsApp sender.
 - **MapLibre**: the map, with open parish boundaries from geoBoundaries.
 - Next: **Sumsub** for liveness and documents, a custodial wallet provider for stablecoin relief, and bank transfer for everyone else.
 

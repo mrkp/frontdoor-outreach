@@ -1,6 +1,6 @@
-import { db } from "@/lib/data";
+import { db, loadPeople, money } from "@/lib/data";
 import { recordSurvey } from "@/lib/intake";
-import { sendWhatsApp, verifyWebhook } from "@/lib/outreach";
+import { sendWhatsApp, followUpText, offerText, verifyWebhook } from "@/lib/outreach";
 
 // ElevenLabs calls this when a call or WhatsApp conversation ends, or when a call was not answered.
 export async function POST(req: Request) {
@@ -18,6 +18,7 @@ export async function POST(req: Request) {
     ?? (caller ? (await s.from("people").select("id").eq("phone", caller).limit(1).maybeSingle()).data?.id : undefined);
   const { data: found } = await s.from("outreach_attempts").select("id, person_id").eq("conversation_id", data?.conversation_id ?? "").maybeSingle();
   let attempt = found;
+  const link = `${new URL(req.url).origin}/frontdoor.html?p=`;
   if (!attempt && personId) { // a call-back or WhatsApp reply we did not start ourselves
     const { data: person } = await s.from("people").select("id").eq("id", personId).maybeSingle();
     if (!person) return new Response("unknown person", { status: 200 });
@@ -33,7 +34,7 @@ export async function POST(req: Request) {
     // They did not pick up, so follow up on WhatsApp with a link to answer in their own time.
     const { data: p } = await s.from("people").select("id, full_name, phone, parish, community").eq("id", attempt.person_id).single();
     if (p) {
-      const r = await sendWhatsApp(p, `${new URL(req.url).origin}/frontdoor.html?p=${p.id}`);
+      const r = await sendWhatsApp(p, followUpText(p, link + p.id));
       await s.from("outreach_attempts").insert({ person_id: p.id, channel: "whatsapp", status: r.ok ? "sent" : "failed",
         conversation_id: r.conversationId ?? null, summary: r.ok ? "No answer. WhatsApp follow-up sent with the Front Door link." : r.message });
     }
@@ -52,6 +53,13 @@ export async function POST(req: Request) {
       if (data.metadata?.phone_call) await s.from("kyc_checks")
         .upsert({ person_id: attempt.person_id, kind: "phone", provider_ref: data.conversation_id }, { ignoreDuplicates: true });
       await recordSurvey(attempt.person_id, attempt.id, answers);
+      // With their answers in, work out what they qualify for and tell them on WhatsApp straight away.
+      const p = (await loadPeople()).find((x) => x.id === attempt.person_id);
+      if (p && p.ceiling > p.paid) {
+        const r = await sendWhatsApp(p, offerText(p, money(p.ceiling - p.paid), link + p.id));
+        await s.from("outreach_attempts").insert({ person_id: p.id, channel: "whatsapp", status: r.ok ? "sent" : "failed",
+          summary: r.ok ? `Told them they qualify for up to ${money(p.ceiling - p.paid)}, with the link to complete their profile.` : r.message });
+      }
     }
   }
   return new Response("ok");

@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { db, loadPeople, money, type Vouch } from "@/lib/data";
 import { matchProgrammes } from "@/lib/score";
 import { ID_TIERS, WEIGHTS } from "@/lib/rules";
-import { dialNumber } from "@/lib/outreach";
+import { dialNumber, agentVariables } from "@/lib/outreach";
 import { call, whatsapp, issueId, sendRelief } from "@/app/actions";
 
 export const dynamic = "force-dynamic";
@@ -170,7 +170,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
         <>
           {createElement("elevenlabs-convai", {
             "agent-id": process.env.ELEVENLABS_AGENT_ID,
-            "dynamic-variables": JSON.stringify({ person_id: p.id, person_name: p.full_name, parish: p.parish, community: p.community ?? p.parish }),
+            "dynamic-variables": JSON.stringify(agentVariables({ ...p, vouches: p.vouchedBy.length })),
           })}
           <Script src="https://unpkg.com/@elevenlabs/convai-widget-embed" strategy="afterInteractive" />
         </>

@@ -4,14 +4,15 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, loadPeople } from "@/lib/data";
 import { newIdentity } from "@/lib/did";
-import { startCall, sendWhatsApp } from "@/lib/outreach";
+import { startCall, sendWhatsApp, followUpText } from "@/lib/outreach";
 
 const back = (id: string, msg: string): never => redirect(`/people/${id}?msg=${encodeURIComponent(msg)}`);
 
 async function person(id: string) {
   const { data } = await db().from("people").select("id, full_name, phone, parish, community, did").eq("id", id).single();
   if (!data) throw new Error("No such person");
-  return data;
+  const { count } = await db().from("referrals").select("id", { count: "exact", head: true }).eq("to_person", id);
+  return { ...data, vouches: count ?? 0 };
 }
 
 export async function frontDoorLink(id: string) {
@@ -31,7 +32,7 @@ export async function call(id: string) {
 
 export async function whatsapp(id: string) {
   const p = await person(id);
-  const r = await sendWhatsApp(p, await frontDoorLink(id));
+  const r = await sendWhatsApp(p, followUpText(p, await frontDoorLink(id)));
   await db().from("outreach_attempts").insert({
     person_id: id, channel: "whatsapp", status: r.ok ? "sent" : "failed",
     conversation_id: r.conversationId ?? null, summary: r.ok ? "Follow-up sent with the Front Door link." : r.message,
