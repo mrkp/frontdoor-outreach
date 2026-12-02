@@ -77,9 +77,9 @@ for (const [parish, layer] of Object.entries(PARISHES)) {
   }
 }
 // The baker from the brief: on record, not yet reached, and already named by two neighbours.
-const [bakerLng, bakerLat] = [-77.8485, 18.0262]; // Black River
-people.push({ kind: "business", full_name: "Paulette Reid", business_name: "Black River Bakehouse", phone: "+18765550199",
-  parish: "St. Elizabeth", community: "Black River", lat: bakerLat, lng: bakerLng, source: "registry", synthetic: true, profile: { sector: "food" } });
+const [bakerLng, bakerLat] = [-77.765, 17.887]; // Treasure Beach
+people.push({ kind: "business", full_name: "Hilda", business_name: "Hilda's Bakery", phone: "+18765550199",
+  parish: "St. Elizabeth", community: "Treasure Beach", lat: bakerLat, lng: bakerLng, source: "registry", synthetic: true, profile: { sector: "food" } });
 const rows = await must(s.from("people").insert(people).select("id, parish, community, lat, lng, profile, full_name"));
 const reached = rows.filter((r) => r.profile.need);
 
@@ -131,7 +131,7 @@ for (let i = 0; i < 40; i++) { // and ordinary neighbour-to-neighbour vouches be
   if (to && !referrals.some((x) => x.from_person === from.id && x.to_person === to.id))
     referrals.push({ from_person: from.id, to_person: to.id, described_need: one(NEEDS) });
 }
-const baker = rows.find((r) => r.full_name === "Paulette Reid" && r.community === "Black River")!;
+const baker = rows.find((r) => r.full_name === "Hilda" && r.community === "Treasure Beach")!;
 for (const from of reached.filter((r) => r.parish === "St. Elizabeth" && r.id !== baker.id && verified.has(r.id)).slice(0, 2))
   if (!referrals.some((x) => x.from_person === from.id && x.to_person === baker.id))
     referrals.push({ from_person: from.id, to_person: baker.id, described_need: "Her roof and the big oven gone. She cannot bake." });

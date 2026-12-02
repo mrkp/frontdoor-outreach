@@ -24,7 +24,7 @@ One workflow, one user, one outcome. A DBJ outreach officer opens a map, sees wh
 ## Two-minute demo
 
 1. Open the map and switch between the three layers. The ringed dots are people found only through neighbours.
-2. Open **Black River Bakehouse** from the call list: on record, not yet reached, already named by two neighbours.
+2. Open **Hilda's Bakery** (Treasure Beach) from the call list: on record, not yet reached, already named by two neighbours.
 3. Press **Start a call** at the bottom right of her profile and talk to the assistant in the browser. It is the same agent and questions as the phone call. With a phone number connected in ElevenLabs, **Call now** rings the presenter's phone instead. With neither, `pnpm simulate` plays back the same conversation.
 4. Her profile fills in: the damage, the programmes to walk her into, her relief ceiling, and the neighbour she named. It reloads by itself during a phone call. After a browser or simulated call, reload the page.
 5. Press **Send relief**. It records a simulated payment. No money moves.
