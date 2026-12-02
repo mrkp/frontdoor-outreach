@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recovery Front Door</title>
+<style>
+  /* No external fonts or libraries: loads fast on a weak signal after a storm. */
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: #e5ddd5; color: #1f1f1f; }
+  .app { max-width: 480px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; background: #efe7de; }
+  header { background: #075e54; color: #fff; padding: 12px 16px; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 2; }
+  .avatar { width: 38px; height: 38px; border-radius: 50%; background: #25d366; display: grid; place-items: center; font-weight: 800; }
+  header b { display: block; font-size: 16px; }
+  header span { font-size: 12px; opacity: .85; }
+  #chat { flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 88%; padding: 8px 11px; border-radius: 8px; font-size: 15px; line-height: 1.4; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
+  .bot { background: #fff; align-self: flex-start; border-top-left-radius: 0; }
+  .me { background: #dcf8c6; align-self: flex-end; border-top-right-radius: 0; }
+  .card p { margin: 6px 0; }
+  .card.muted { opacity: .75; }
+  .tag { font-size: 11px; font-weight: 700; letter-spacing: .04em; margin-bottom: 4px; }
+  .tag.open { color: #128c7e; } .tag.check { color: #b26a00; } .tag.closed { color: #888; }
+  .how { background: #f3f8f6; border-left: 3px solid #25d366; padding: 6px 8px; border-radius: 4px; }
+  .small { font-size: 12px; color: #555; }
+  ul, ol { margin: 6px 0 0; padding-left: 20px; } li { margin: 3px 0; }
+  .summary { white-space: pre-wrap; font: 12px/1.4 ui-monospace, Menlo, monospace; background: #f6f6f6; padding: 8px; border-radius: 6px; margin: 6px 0 0; }
+  #bar { position: sticky; bottom: 0; background: #f0f0f0; padding: 10px; display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid #ddd; }
+  .chip { border: 1px solid #128c7e; color: #075e54; background: #fff; border-radius: 18px; padding: 9px 14px; font-size: 15px; cursor: pointer; text-decoration: none; }
+  .chip.on { background: #dcf8c6; font-weight: 700; }
+  .chip.done, .chip.primary { background: #128c7e; color: #fff; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="avatar">FD</div>
+    <div><b>Recovery Front Door</b><span>Find recovery money for your business</span></div>
+  </header>
+  <main id="chat" aria-live="polite"></main>
+  <nav id="bar"></nav>
+</div>
+<script>
+/* ===== SETTINGS (edit programmes here) ===== */
+// Recovery Front Door: settings file.
+// RULES AS SETTINGS, NOT CODE. Another country swaps this file, not app.js.
+// Every programme lists its source and the date it was last checked.
+// Status values: "open", "closed", "check" (unconfirmed, ask DBJ).
+
+window.FRONTDOOR_CONFIG = {
+  country: "Jamaica",
+  currency: "J$",
+  lastChecked: "2026-12-02",
+  disasterName: "Hurricane Melissa",
+
+  // Approved financial institutions confirmed by public sources.
+  // TODO (ask DBJ in the room): add the full M5 partner list, including credit unions and microfinance partners.
+  partners: [
+    { name: "JN Bank", type: "bank", source: "https://www.jnbank.com/jn-among-afis-partnering-with-the-dbj-to-hasten-msme-recovery-from-melissa/" },
+    { name: "JMMB", type: "bank", source: "https://jm.jmmb.com/jmmb-partners-dbjs-m5-programme-fast-track-recovery-hurricane-affected-businesses" }
+  ],
+
+  programmes: [
+    {
+      id: "m5",
+      name: "DBJ M5 Business Recovery Programme",
+      kind: "loan",
+      status: "open",
+      plain: "Low-interest loans to help businesses hurt by Hurricane Melissa rebuild. You apply through an approved bank or lender, not DBJ directly.",
+      details: "JMMB reports loans up to J$50 million at about 8% for up to 10 years. Terms vary by lender.",
+      howToApply: "Visit or call an approved lender and say: \"I want to apply for the DBJ M5 recovery loan.\"",
+      rules: { needsDamage: true, need: ["loan", "unsure"] },
+      source: "https://opm.gov.jm/dbj-launches-j10-billion-m5-business-recovery-programme-to-support-enterprises-affected-by-hurricane-melissa/"
+    },
+    {
+      id: "tools_of_trade",
+      name: "MIIC Tools of Trade Grant",
+      kind: "grant",
+      status: "closed",
+      plain: "A grant of up to J$100,000 for self-employed people who lost tools or stock.",
+      details: "The 2026 application window ran October 6 to November 16, 2026.",
+      howToApply: "This round is closed. Ask the Ministry of Industry, Investment and Commerce (MIIC) or your parish office about the next round.",
+      rules: { needsDamage: true, damageAny: ["tools", "stock"], teamMax: 1, need: ["grant", "unsure"] },
+      source: "https://jamaica-gleaner.com/article/news/20261008/restoration-grant-programme-launched-assist-msmes-affected-hurricane-melissa"
+    },
+    {
+      id: "fasst_biz",
+      name: "MIIC FASST Biz Grant",
+      kind: "grant",
+      status: "closed",
+      plain: "A restoration grant for micro and small businesses with up to 20 workers.",
+      details: "For businesses with annual sales up to J$75 million. The 2026 window ran October 6 to November 16, 2026.",
+      howToApply: "This round is closed. Ask MIIC about the next round.",
+      rules: { needsDamage: true, teamMax: 20, salesMaxBand: 3, need: ["grant", "unsure"] },
+      source: "https://jamaica-gleaner.com/article/news/20261008/restoration-grant-programme-launched-assist-msmes-affected-hurricane-melissa"
+    },
+    {
+      id: "kingston_creative",
+      name: "Kingston Creative M5 Business Recovery Grant",
+      kind: "grant",
+      status: "closed",
+      plain: "A recovery grant for creative and cultural businesses. You put in at least 10% yourself.",
+      details: "The 2026 deadline was August 30, 2026.",
+      howToApply: "This round is closed. Watch Kingston Creative for the next call.",
+      rules: { needsDamage: true, sectors: ["creative"] },
+      source: "https://kingstoncreative.org/m5-business-recovery-grant/"
+    },
+    {
+      id: "dbj_guarantee",
+      name: "DBJ loan guarantee",
+      kind: "guarantee",
+      status: "check",
+      plain: "If the bank says you do not have enough collateral, DBJ can guarantee part of the loan, so the bank takes less risk.",
+      details: "Per the DBJ challenge brief, a DBJ-managed guarantee can cover up to 80% of a small business loan. Confirm terms with DBJ.",
+      howToApply: "Ask your lender: \"Can this loan use a DBJ guarantee?\"",
+      rules: { need: ["loan", "unsure"] },
+      source: "DBJ challenge brief, Claude Community Caribbean build day, Dec 2 2026"
+    }
+  ],
+
+  // Everyone gets this. Photos are enough: no scanner, no computer.
+  checklist: [
+    { id: "id", text: "Photo ID: National ID, passport or driver's licence" },
+    { id: "trn", text: "Your TRN (Taxpayer Registration Number)" },
+    { id: "address", text: "Proof of address: a utility bill, or a letter from a Justice of the Peace" },
+    { id: "damage", text: "Photos of the damage (roof, equipment, stock)" },
+    { id: "sales", text: "Any record of sales: receipt book, WhatsApp orders, or bank statements" },
+    { id: "reg", text: "Business registration, if you have it (not always required)" }
+  ],
+
+  // The community path for people without documents (from the team transcripts).
+  noIdPath: [
+    "Ask a Justice of the Peace who knows you to write a letter confirming who you are and where you live.",
+    "Ask two community members who know your business to vouch for you, and bring their contact details.",
+    "Start your National ID enrolment with NIRA (National Identification and Registration Authority).",
+    "Ask your bank or credit union exactly what they will accept. Many have options for people rebuilding their documents."
+  ],
+
+  disclaimer: "Information only, not financial advice. Programme details change. Confirm with your lender or DBJ."
+};
+
+</script>
+<script>
+/* ===== APP LOGIC ===== */
+// Recovery Front Door: chat flow and matching.
+// One workflow, one user, one outcome: a business owner taps through a few
+// questions and leaves with her programme, where to go, and what to bring.
+(function () {
+  var C = window.FRONTDOOR_CONFIG;
+  var PARISHES = ["Kingston", "St. Andrew", "St. Thomas", "Portland", "St. Mary", "St. Ann", "Trelawny",
+    "St. James", "Hanover", "Westmoreland", "St. Elizabeth", "Manchester", "Clarendon", "St. Catherine"];
+
+  var QUESTIONS = [
+    { id: "parish", ask: "Hi! I can help you find recovery money for your business. First, which parish are you in?",
+      options: PARISHES.map(function (p) { return { v: p, t: p }; }) },
+    { id: "sector", ask: "What does your business do?",
+      options: [
+        { v: "food", t: "Food or baking" }, { v: "retail", t: "Shop or retail" },
+        { v: "farming", t: "Farming or fishing" }, { v: "beauty", t: "Beauty or barbering" },
+        { v: "trades", t: "Trades or repairs" }, { v: "creative", t: "Creative or entertainment" },
+        { v: "transport", t: "Transport" }, { v: "other", t: "Something else" }] },
+    { id: "damage", multi: true, ask: "What did " + C.disasterName + " damage? Tap all that apply, then tap Done.",
+      options: [
+        { v: "building", t: "Roof or building" }, { v: "tools", t: "Oven, tools or equipment" },
+        { v: "stock", t: "Stock or supplies" }, { v: "none", t: "No damage" }] },
+    { id: "team", ask: "How many people work in the business, including you?",
+      options: [{ v: 1, t: "Just me" }, { v: 5, t: "2 to 5" }, { v: 20, t: "6 to 20" }, { v: 21, t: "More than 20" }] },
+    { id: "sales", ask: "About how much does the business sell in a year?",
+      options: [{ v: 1, t: "Under J$1 million" }, { v: 2, t: "J$1M to J$15M" }, { v: 3, t: "J$15M to J$75M" },
+        { v: 4, t: "Over J$75M" }, { v: 0, t: "Not sure" }] },
+    { id: "need", ask: "What would help most right now?",
+      options: [{ v: "grant", t: "A grant to replace tools or stock" }, { v: "loan", t: "A loan to rebuild" },
+        { v: "unsure", t: "Not sure" }] },
+    { id: "bank", ask: "Do you bank with anyone?",
+      options: [{ v: "bank", t: "A bank" }, { v: "cu", t: "A credit union" },
+        { v: "mfi", t: "A microfinance lender" }, { v: "none", t: "No" }] },
+    { id: "trn", ask: "Do you have a TRN (Taxpayer Registration Number)?",
+      options: [{ v: "yes", t: "Yes" }, { v: "no", t: "No" }, { v: "unsure", t: "Not sure" }] },
+    { id: "id", ask: "Last one. What ID do you have?",
+      options: [{ v: "nid", t: "National ID" }, { v: "passport", t: "Passport" },
+        { v: "dl", t: "Driver's licence" }, { v: "none", t: "None right now" }] }
+  ];
+
+  // ---------- matching (pure function, easy to test) ----------
+  function matches(prog, a) {
+    var r = prog.rules || {};
+    var damaged = a.damage && a.damage.length && a.damage.indexOf("none") === -1;
+    if (r.needsDamage && !damaged) return false;
+    if (r.damageAny && !r.damageAny.some(function (d) { return a.damage.indexOf(d) > -1; })) return false;
+    if (r.teamMax && a.team > r.teamMax) return false;
+    if (r.salesMaxBand && a.sales > r.salesMaxBand) return false;
+    if (r.need && r.need.indexOf(a.need) === -1) return false;
+    if (r.sectors && r.sectors.indexOf(a.sector) === -1) return false;
+    return true;
+  }
+  var ORDER = { open: 0, check: 1, closed: 2 };
+  function findProgrammes(a) {
+    return C.programmes.filter(function (p) { return matches(p, a); })
+      .sort(function (x, y) { return ORDER[x.status] - ORDER[y.status]; });
+  }
+  window.FrontDoor = { matches: matches, findProgrammes: findProgrammes, QUESTIONS: QUESTIONS };
+
+  // ---------- chat UI ----------
+  var chat, bar, answers, step, picked;
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function bot(html) { var b = el("div", "msg bot", html); chat.appendChild(b); b.scrollIntoView({ behavior: "smooth", block: "end" }); return b; }
+  function me(text) { var b = el("div", "msg me", esc(text)); chat.appendChild(b); }
+  function label(q, v) { var o = q.options.filter(function (o) { return o.v === v; })[0]; return o ? o.t : v; }
+
+  function ask() {
+    bar.innerHTML = "";
+    if (step >= QUESTIONS.length) return results();
+    var q = QUESTIONS[step];
+    bot(esc(q.ask));
+    picked = [];
+    q.options.forEach(function (o) {
+      var btn = el("button", "chip", esc(o.t));
+      btn.onclick = function () {
+        if (!q.multi) { answers[q.id] = o.v; me(o.t); step++; return setTimeout(ask, 250); }
+        if (o.v === "none") { picked = ["none"]; } else {
+          picked = picked.filter(function (x) { return x !== "none"; });
+          var i = picked.indexOf(o.v); if (i > -1) picked.splice(i, 1); else picked.push(o.v);
+        }
+        Array.prototype.forEach.call(bar.querySelectorAll(".chip"), function (c, idx) {
+          c.classList.toggle("on", picked.indexOf(q.options[idx].v) > -1);
+        });
+      };
+      bar.appendChild(btn);
+    });
+    if (q.multi) {
+      var done = el("button", "chip done", "Done");
+      done.onclick = function () {
+        if (!picked.length) return;
+        answers[q.id] = picked.slice();
+        me(picked.map(function (v) { return label(q, v); }).join(", "));
+        step++; setTimeout(ask, 250);
+      };
+      bar.appendChild(done);
+    }
+  }
+
+  function summaryText(a, progs) {
+    var Q = {}; QUESTIONS.forEach(function (q) { Q[q.id] = q; });
+    return [
+      "My business recovery profile (" + C.disasterName + ")",
+      "Parish: " + a.parish,
+      "Business: " + label(Q.sector, a.sector),
+      "Damage: " + a.damage.map(function (v) { return label(Q.damage, v); }).join(", "),
+      "Team: " + label(Q.team, a.team) + ". Yearly sales: " + label(Q.sales, a.sales),
+      "Looking for: " + label(Q.need, a.need),
+      "TRN: " + label(Q.trn, a.trn) + ". ID: " + label(Q.id, a.id),
+      "Programmes to ask about: " + (progs.filter(function (p) { return p.status !== "closed"; })
+        .map(function (p) { return p.name; }).join("; ") || "none open right now")
+    ].join("\n");
+  }
+
+  function results() {
+    var a = answers, progs = findProgrammes(a);
+    // Arrived from an outreach WhatsApp link (?p=<id>): send the answers back so she tells her story once.
+    var pid = new URLSearchParams(location.search).get("p");
+    if (pid) fetch("/api/frontdoor", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ p: pid, answers: a }) }).catch(function () {});
+    var open = progs.filter(function (p) { return p.status !== "closed"; });
+    var closed = progs.filter(function (p) { return p.status === "closed"; });
+
+    bot(open.length ? "Good news. Here is what you can ask about <b>right now</b>:"
+      : "I could not find an open programme that fits yet. Here is what to watch, and what to get ready:");
+    open.forEach(function (p) {
+      bot('<div class="card"><div class="tag ' + p.status + '">' + (p.status === "open" ? "OPEN" : "ASK ABOUT THIS") +
+        " · " + p.kind.toUpperCase() + "</div><b>" + esc(p.name) + "</b><p>" + esc(p.plain) + "</p><p class=small>" +
+        esc(p.details) + '</p><p class="how">' + esc(p.howToApply) + "</p></div>");
+    });
+    closed.forEach(function (p) {
+      bot('<div class="card muted"><div class="tag closed">CLOSED FOR NOW · ' + p.kind.toUpperCase() + "</div><b>" +
+        esc(p.name) + "</b><p>" + esc(p.plain) + '</p><p class="how">' + esc(p.howToApply) + "</p></div>");
+    });
+
+    // Where to go
+    var partners = C.partners.map(function (p) { return p.name; }).join(", ");
+    var whereFirst = a.bank === "none"
+      ? "You don't need an existing account to ask. Approved lenders confirmed so far: <b>" + esc(partners) + "</b>. A credit union near you in " + esc(a.parish) + " is also a good first stop."
+      : "Start with the place you already bank. Ask: <i>\"Are you an approved DBJ M5 lender?\"</i> Approved lenders confirmed so far: <b>" + esc(partners) + "</b>.";
+    bot("<b>Where to go</b><br>" + whereFirst);
+
+    // Checklist (photos are enough)
+    var list = C.checklist.filter(function (c) {
+      if (c.id === "id" && a.id === "none") return false;
+      return true;
+    }).map(function (c) {
+      var extra = (c.id === "trn" && a.trn !== "yes") ? " <i>(you can get one at a Tax Administration Jamaica office)</i>" : "";
+      return "<li>" + esc(c.text) + extra + "</li>";
+    }).join("");
+    bot("<b>What to bring</b> (phone photos are fine)<ul>" + list + "</ul>");
+
+    // No-ID community path
+    if (a.id === "none") {
+      bot("<b>No ID? You still have a way in.</b><ol>" + C.noIdPath.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ol>");
+    }
+
+    // Tell your story once + refer a neighbour
+    var summary = summaryText(a, progs);
+    var share = "My business got help finding " + C.disasterName + " recovery money in 2 minutes. Try it: " + location.origin + location.pathname;
+    bot("<b>Tell your story once.</b> Send this summary to your bank or credit union so you don't have to repeat it." +
+      '<pre class="summary">' + esc(summary) + "</pre>");
+    bar.innerHTML = "";
+    var b1 = el("a", "chip primary", "Send my summary on WhatsApp"); b1.href = "https://wa.me/?text=" + encodeURIComponent(summary); b1.target = "_blank";
+    var b2 = el("a", "chip", "Know someone who needs this? Share"); b2.href = "https://wa.me/?text=" + encodeURIComponent(share); b2.target = "_blank";
+    var b3 = el("button", "chip", "Download my answers");
+    b3.onclick = function () {
+      var blob = new Blob([JSON.stringify({ schema: "frontdoor.profile.v1", country: C.country, createdAt: new Date().toISOString(), answers: a, programmes: progs.map(function (p) { return p.id; }) }, null, 2)], { type: "application/json" });
+      var link = el("a"); link.href = URL.createObjectURL(blob); link.download = "my-recovery-profile.json"; link.click();
+    };
+    var b4 = el("button", "chip", "Start again"); b4.onclick = start;
+    [b1, b2, b3, b4].forEach(function (b) { bar.appendChild(b); });
+    bot('<span class="small">' + esc(C.disclaimer) + " Last checked " + esc(C.lastChecked) + ".</span>");
+  }
+
+  function start() { chat.innerHTML = ""; answers = {}; step = 0; ask(); }
+  document.addEventListener("DOMContentLoaded", function () {
+    chat = document.getElementById("chat"); bar = document.getElementById("bar");
+    if (chat) start();
+    // Demo mode for the 2-minute pitch: open index.html?demo to auto-play the St. Elizabeth baker.
+    if (/[?&]demo/.test(location.search)) {
+      var script = [["St. Elizabeth"], ["Food or baking"], ["Roof or building", "Oven, tools or equipment", "Done"],
+        ["Just me"], ["Under J$1 million"], ["Not sure"], ["A credit union"], ["Yes"], ["None right now"]];
+      var i = 0, speed = /fast/.test(location.search) ? 300 : 1100;
+      (function next() {
+        if (i >= script.length) return;
+        var taps = script[i++], j = 0;
+        (function tap() {
+          var btn = Array.prototype.filter.call(bar.querySelectorAll(".chip"), function (b) { return b.textContent === taps[j]; })[0];
+          if (!btn) return setTimeout(tap, 100); // wait until the question's buttons appear
+          btn.click();
+          if (++j < taps.length) return setTimeout(tap, speed / 2);
+          setTimeout(next, speed);
+        })();
+      })();
+    }
+  });
+})();
+
+</script>
+</body>
+</html>
