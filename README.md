@@ -21,6 +21,14 @@ One workflow, one user, one outcome. A DBJ outreach officer opens a map, sees wh
 5. **Know who they are.** Each person gets an ID (a decentralised identifier) and climbs identity tiers: phone, face liveness, government ID, proof of address. No ID is not a dead end: two verified neighbours open the first tier.
 6. **Help now.** A need score and an identity tier set an instant relief ceiling, and matching DBJ programmes are listed for the follow-up.
 
+## Two-minute demo
+
+1. Open the map and switch between the three layers. The ringed dots are people found only through neighbours.
+2. Open **Black River Bakehouse** from the call list: on record, not yet reached, already named by two neighbours.
+3. Press **Call now**. The assistant rings the presenter's phone. With no phone set up, run `pnpm simulate` to play back the same conversation.
+4. Her profile fills in by itself: the damage, the programmes to walk her into, her relief ceiling, and the neighbour she named.
+5. Press **Send relief**. It records a simulated payment. No money moves.
+
 ## How it answers the brief
 
 | Deck breakpoint | What this does |

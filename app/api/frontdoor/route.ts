@@ -11,7 +11,7 @@ export async function POST(req: Request) {
   const { data: person } = await s.from("people").select("id").eq("id", p).maybeSingle();
   if (!person) return Response.json({ ok: false }, { status: 404 });
   const { data: attempt } = await s.from("outreach_attempts")
-    .insert({ person_id: p, channel: "web", status: "completed", summary: "Answered the questions on the web Front Door." })
+    .insert({ person_id: p, channel: "web", status: "completed", summary: answers.referral_name ? "Named a neighbour on the web Front Door." : "Answered the questions on the web Front Door." })
     .select("id").single();
   await recordSurvey(p, attempt?.id ?? null, answers); // cleanProfile keeps only known fields and values
   return Response.json({ ok: true });

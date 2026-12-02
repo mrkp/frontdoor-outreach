@@ -19,6 +19,7 @@ export default async function Home() {
   const reached = people.filter((p) => p.lastAttempt?.status === "completed").length;
   const unseen = people.filter((p) => p.source === "referral").length;
   const ready = people.filter((p) => p.ceiling > p.paid);
+  const paid = people.filter((p) => p.paid > 0);
   const first = people.filter((p) => p.lastAttempt?.status !== "completed").slice(0, 8);
 
   return (
@@ -35,6 +36,7 @@ export default async function Home() {
           <div className="label">Relief ready to send</div>
           <div className="mt-1 text-2xl font-bold">{money(ready.reduce((n, p) => n + p.ceiling - p.paid, 0))}</div>
           <p className="mt-1 text-xs text-ink/60">Sum of each person&apos;s ceiling, set by need and by how well we know who they are.</p>
+          <p className="mt-2 text-sm font-semibold text-ok">Sent so far: {money(paid.reduce((n, p) => n + p.paid, 0))} to {paid.length} {paid.length === 1 ? "person" : "people"}</p>
         </div>
         <div className="card">
           <div className="mb-2 flex items-baseline justify-between">

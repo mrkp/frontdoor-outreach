@@ -11,7 +11,11 @@ export async function POST(req: Request) {
 
   const { type, data } = JSON.parse(raw);
   const s = db();
-  const personId = data?.conversation_initiation_client_data?.dynamic_variables?.person_id;
+  // We know who it is from the id we sent with the call, or, on a call-back, from their number.
+  // shortcut: first record with that number. Seeded numbers repeat; real ones need one owner each.
+  const caller = data?.metadata?.phone_call?.external_number;
+  const personId = data?.conversation_initiation_client_data?.dynamic_variables?.person_id
+    ?? (caller ? (await s.from("people").select("id").eq("phone", caller).limit(1).maybeSingle()).data?.id : undefined);
   const { data: found } = await s.from("outreach_attempts").select("id, person_id").eq("conversation_id", data?.conversation_id ?? "").maybeSingle();
   let attempt = found;
   if (!attempt && personId) { // a call-back or WhatsApp reply we did not start ourselves

@@ -26,9 +26,12 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const programmes = matchProgrammes(p.profile).filter((x) => x.status !== "closed");
   const dial = dialNumber(p.phone);
   const owed = p.ceiling - p.paid;
+  // While a call is under way, reload every few seconds so the answers appear on their own.
+  const live = attempts?.some((a) => a.status === "in_progress" && Date.now() - +new Date(a.created_at) < 10 * 60_000);
 
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 p-5">
+      {live && <meta httpEquiv="refresh" content="4" />}
       <Link href="/" className="text-sm font-semibold underline">← Map</Link>
       {msg && <p role="status" className="mt-3 rounded-lg border border-amber bg-amber/15 px-3 py-2 text-sm font-medium">{msg}</p>}
 
