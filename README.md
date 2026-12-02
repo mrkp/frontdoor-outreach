@@ -26,7 +26,7 @@ One workflow, one user, one outcome. A DBJ outreach officer opens a map, sees wh
 1. Open the map and switch between the three layers. The ringed dots are people found only through neighbours.
 2. Open **Black River Bakehouse** from the call list: on record, not yet reached, already named by two neighbours.
 3. Press **Call now**. The assistant rings the presenter's phone. With no phone set up, run `pnpm simulate` to play back the same conversation.
-4. Her profile fills in by itself: the damage, the programmes to walk her into, her relief ceiling, and the neighbour she named.
+4. Her profile fills in: the damage, the programmes to walk her into, her relief ceiling, and the neighbour she named. It reloads by itself during a live call. After a simulated call, reload the page.
 5. Press **Send relief**. It records a simulated payment. No money moves.
 
 ## How it answers the brief
