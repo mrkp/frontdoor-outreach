@@ -73,14 +73,14 @@ export async function sendWhatsApp(p: Target, text: string): Promise<Result> {
 }
 
 export const followUpText = (p: Target, link: string) =>
-  `Hi ${p.full_name}, this is the automated recovery outreach assistant calling on behalf of the Development Bank of Jamaica. ` +
+  `Hi ${p.full_name}, this is Paulette, the automated recovery outreach assistant for the Development Bank of Jamaica. ` +
   `We tried to call you about Hurricane Melissa recovery support. You can answer our questions in two minutes here: ${link} ` +
   `We will never ask you for a PIN, a password or money.`;
 
 export const offerText = (p: Target, amount: string, link: string) =>
-  `Hi ${p.full_name}, thank you for speaking with the Development Bank of Jamaica recovery outreach. ` +
+  `Hi ${p.full_name}, this is Paulette, the automated assistant from the Development Bank of Jamaica recovery outreach. Thank you for speaking with me. ` +
   `Based on your answers, you qualify for up to ${amount} in recovery relief. ` +
-  `Complete your profile and access it here: ${link} or visit a DBJ partner office and we will help you in person. ` +
+  `Complete your profile to receive it on a virtual card here: ${link} or meet our outreach team in your community and we will set it up with you. ` +
   `We will never ask you for a PIN, a password or money.`;
 
 // ElevenLabs signs webhooks as "t=<unix>,v0=<hex hmac-sha256 of `${t}.${rawBody}`>".

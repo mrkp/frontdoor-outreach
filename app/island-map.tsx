@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Map as GlMap, NavigationControl, Popup, setWorkerUrl } from "maplibre-gl";
+import { Map as GlMap, Marker, NavigationControl, Popup, setWorkerUrl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { COUNTRY, LAYERS, PARISHES, type LayerId } from "@/lib/rules";
 
+export type Stop = { name: string; people: number; lng: number; lat: number };
 export type Dot = { id: string; name: string; where: string; lng: number; lat: number; need: number; vouches: number; unseen: boolean };
 
 const RAMP: Record<LayerId, string> = { impact: "#c8402b", hazard: "#6d4aa8", poverty: "#2b6cb0" };
 const fill = (layer: LayerId) => ["interpolate", ["linear"], ["get", layer], 0, "#f6f3ec", 1, RAMP[layer]];
 
 // No basemap tiles: the island is drawn from one small local file, so it loads on a weak signal.
-export default function IslandMap({ dots, links }: { dots: Dot[]; links: [number, number][][] }) {
+export default function IslandMap({ dots, links, stops }: { dots: Dot[]; links: [number, number][][]; stops: Stop[] }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<GlMap | null>(null);
   const [layer, setLayer] = useState<LayerId>("impact");
@@ -45,6 +46,13 @@ export default function IslandMap({ dots, links }: { dots: Dot[]; links: [number
         "circle-stroke-width": ["case", ["get", "unseen"], 2.5, 1],
       } });
 
+      // Where to send a field team: the communities with the most people waiting to be onboarded.
+      for (const s of stops) {
+        const pin = document.createElement("div");
+        pin.className = "stop-pin"; pin.textContent = String(s.people); pin.title = `${s.name}: ${s.people} people to onboard`;
+        new Marker({ element: pin }).setLngLat([s.lng, s.lat]).addTo(m);
+      }
+
       m.on("mousemove", "parish-fill", (e) => setHover(e.features?.[0]?.properties.name ?? ""));
       m.on("mouseleave", "parish-fill", () => setHover(""));
       m.on("mouseenter", "people", () => (m.getCanvas().style.cursor = "pointer"));
@@ -61,7 +69,7 @@ export default function IslandMap({ dots, links }: { dots: Dot[]; links: [number
       });
     });
     return () => m.remove();
-  }, [dots, links]);
+  }, [dots, links, stops]);
 
   useEffect(() => {
     const m = map.current;
@@ -89,6 +97,7 @@ export default function IslandMap({ dots, links }: { dots: Dot[]; links: [number
           <div><Swatch c="#7a1408" /> high need <Swatch c="#e8a13a" /> medium <Swatch c="#8fa8a0" /> lower</div>
           <div>Bigger dot = more neighbours vouched</div>
           <div><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full border-2 border-ink bg-white align-middle" /> found only through neighbours</div>
+          <div><span className="mr-1 inline-block h-3 w-3 rounded-sm border-2 border-ink bg-amber align-middle" /> outreach stop, with people to onboard</div>
         </div>
       </div>
       {hover && (

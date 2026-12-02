@@ -104,7 +104,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
           )}
           {owed > 0 && (
             <div className="mt-3 flex flex-wrap gap-2">
-              <form action={sendRelief.bind(null, id, "stablecoin")}><button className="btn">Send {money(owed)} (simulated)</button></form>
+              <form action={sendRelief.bind(null, id, "stablecoin")}><button className="btn">Load {money(owed)} onto a virtual card (simulated)</button></form>
               <form action={sendRelief.bind(null, id, "bank")}><button className="btn-quiet">To bank account</button></form>
             </div>
           )}

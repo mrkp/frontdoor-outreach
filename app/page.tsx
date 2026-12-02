@@ -1,5 +1,5 @@
 import Link from "next/link";
-import IslandMap, { type Dot } from "./island-map";
+import IslandMap, { type Dot, type Stop } from "./island-map";
 import { loadPeople, money } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
@@ -20,11 +20,19 @@ export default async function Home() {
   const unseen = people.filter((p) => p.source === "referral").length;
   const ready = people.filter((p) => p.ceiling > p.paid);
   const paid = people.filter((p) => p.paid > 0);
+  // Outreach stops: group people who can receive relief by community, biggest groups first.
+  // A field team sets up there (a market, a community centre, with a community leader) to issue cards and show people how to use them.
+  const waiting = new Map<string, typeof placed>();
+  for (const p of placed) if (p.ceiling > p.paid) waiting.set(`${p.community}, ${p.parish}`, [...(waiting.get(`${p.community}, ${p.parish}`) ?? []), p]);
+  const stops: (Stop & { amount: number })[] = [...waiting].map(([name, ps]) => ({
+    name, people: ps.length, amount: ps.reduce((n, p) => n + p.ceiling - p.paid, 0),
+    lng: ps.reduce((n, p) => n + p.lng!, 0) / ps.length, lat: ps.reduce((n, p) => n + p.lat!, 0) / ps.length,
+  })).sort((a, b) => b.people - a.people).slice(0, 5);
   const first = people.filter((p) => p.lastAttempt?.status !== "completed").slice(0, 8);
 
   return (
     <main className="grid flex-1 lg:grid-cols-[1fr_380px]">
-      <IslandMap dots={dots} links={links} />
+      <IslandMap dots={dots} links={links} stops={stops} />
       <aside className="flex flex-col gap-4 border-l border-line p-4">
         <div className="grid grid-cols-2 gap-3">
           <Stat n={people.length} label="people and businesses on the map" />
@@ -37,6 +45,19 @@ export default async function Home() {
           <div className="mt-1 text-2xl font-bold">{money(ready.reduce((n, p) => n + p.ceiling - p.paid, 0))}</div>
           <p className="mt-1 text-xs text-ink/60">Sum of each person&apos;s ceiling, set by need and by how well we know who they are.</p>
           <p className="mt-2 text-sm font-semibold text-ok">Sent so far: {money(paid.reduce((n, p) => n + p.paid, 0))} to {paid.length} {paid.length === 1 ? "person" : "people"}</p>
+        </div>
+        <div className="card">
+          <div className="label">Send outreach teams here</div>
+          <p className="mt-1 text-xs text-ink/60">Markets, community centres and community leaders where a team can issue relief cards and show people how to use them.</p>
+          <ul className="mt-2 divide-y divide-line">
+            {stops.map((s) => (
+              <li key={s.name} className="flex items-center gap-3 py-1.5 text-sm">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border-2 border-ink bg-amber text-xs font-bold">{s.people}</span>
+                <span className="min-w-0 flex-1 truncate font-semibold">{s.name}</span>
+                <span className="tabular-nums text-ink/70">{money(s.amount)}</span>
+              </li>
+            ))}
+          </ul>
         </div>
         <div className="card">
           <div className="mb-2 flex items-baseline justify-between">
