@@ -43,13 +43,15 @@ export async function POST(req: Request) {
   if (type === "post_call_transcription") {
     const results = data.analysis?.data_collection_results ?? {};
     const answers = Object.fromEntries(Object.entries(results).map(([k, v]) => [k, (v as { value: unknown }).value]));
+    // No agreement to talk means nobody was really reached: voicemail, a hang-up, or a refusal.
+    const agreed = answers.consent === true || answers.consent === "true";
     await s.from("outreach_attempts").update({
-      status: "completed", summary: data.analysis?.transcript_summary ?? null,
+      status: agreed ? "completed" : "no_answer", summary: data.analysis?.transcript_summary ?? null,
       transcript: (data.transcript ?? []).map((t: { role: string; message: string }) => ({ role: t.role, message: t.message })),
     }).eq("id", attempt.id);
     // Only keep answers the person agreed to give. Reaching them on their phone counts as a phone check;
     // a conversation in the browser does not.
-    if (answers.consent === true || answers.consent === "true") {
+    if (agreed) {
       if (data.metadata?.phone_call) await s.from("kyc_checks")
         .upsert({ person_id: attempt.person_id, kind: "phone", provider_ref: data.conversation_id }, { ignoreDuplicates: true });
       await recordSurvey(attempt.person_id, attempt.id, answers);
@@ -59,6 +61,14 @@ export async function POST(req: Request) {
         const r = await sendWhatsApp(p, offerText(p, money(p.ceiling - p.paid), link + p.id));
         await s.from("outreach_attempts").insert({ person_id: p.id, channel: "whatsapp", status: r.ok ? "sent" : "failed",
           summary: r.ok ? `Told them they qualify for up to ${money(p.ceiling - p.paid)}, with the link to complete their profile.` : r.message });
+      }
+    } else if (data.metadata?.phone_call) {
+      // Voicemail or no real conversation on a phone call: follow up on WhatsApp so they can answer in their own time.
+      const { data: p } = await s.from("people").select("id, full_name, phone, parish, community").eq("id", attempt.person_id).single();
+      if (p) {
+        const r = await sendWhatsApp(p, followUpText(p, link + p.id));
+        await s.from("outreach_attempts").insert({ person_id: p.id, channel: "whatsapp", status: r.ok ? "sent" : "failed",
+          summary: r.ok ? "No answer. WhatsApp follow-up sent with the Front Door link." : r.message });
       }
     }
   }
